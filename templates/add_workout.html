@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+
+{% block title %}Log Workout - Weight Lifting Tracker{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1 class="card-title">Log Workout</h1>
+    </div>
+    <div class="card-body">
+        <form id="workoutForm" method="POST">
+            <div class="form-group">
+                <label for="date">Date *</label>
+                <input type="date" id="date" name="date" value="{{ today }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="notes">Notes (optional)</label>
+                <textarea id="notes" name="notes" placeholder="How did the workout feel? Any observations?"></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label>Load from Routine (optional)</label>
+                <select id="routineSelect" onchange="loadRoutine()">
+                    <option value="">Select a routine to load exercises</option>
+                    {% for routine in routines %}
+                        <option value="{{ routine.id }}">{{ routine.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="workout-builder">
+                <div class="d-flex justify-between align-center mb-3">
+                    <h3>Exercises</h3>
+                    <div class="btn-group">
+                        <select id="exerciseSelect">
+                            <option value="">Add an exercise</option>
+                            {% for exercise in exercises %}
+                                <option value="{{ exercise.id }}">{{ exercise.name }} ({{ exercise.muscle_group }})</option>
+                            {% endfor %}
+                        </select>
+                        <button type="button" class="btn btn-secondary" onclick="addExercise()">Add</button>
+                    </div>
+                </div>
+                
+                <div id="exercisesContainer"></div>
+            </div>
+            
+            <input type="hidden" id="exercisesData" name="exercises_data" value="[]">
+            
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary">Save Workout</button>
+                <a href="{{ url_for('workouts') }}" class="btn btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let workoutExercises = [];
+
+function loadRoutine() {
+    const routineId = document.getElementById('routineSelect').value;
+    if (!routineId) return;
+    
+    fetch(`/api/routine/${routineId}/exercises`)
+        .then(response => response.json())
+        .then(exercises => {
+            exercises.forEach(exercise => {
+                addExerciseToWorkout(exercise.id, exercise.name, exercise.muscle_group);
+            });
+            document.getElementById('routineSelect').value = '';
+        })
+        .catch(error => console.error('Error loading routine:', error));
+}
+
+function addExercise() {
+    const select = document.getElementById('exerciseSelect');
+    const exerciseId = select.value;
+    if (!exerciseId) return;
+    
+    const exerciseName = select.options[select.selectedIndex].text.split(' (')[0];
+    const muscleGroup = select.options[select.selectedIndex].text.match(/\(([^)]+)\)/)[1];
+    
+    addExerciseToWorkout(exerciseId, exerciseName, muscleGroup);
+    select.value = '';
+}
+
+function addExerciseToWorkout(exerciseId, exerciseName, muscleGroup) {
+    // Check if exercise is already added
+    if (workoutExercises.some(ex => ex.id == exerciseId)) {
+        alert('Exercise already added to workout');
+        return;
+    }
+    
+    const exercise = {
+        id: exerciseId,
+        name: exerciseName,
+        muscle_group: muscleGroup,
+        sets: [{ set_number: 1, reps: '', weight: '' }]
+    };
+    
+    workoutExercises.push(exercise);
+    renderExercises();
+}
+
+function removeExercise(exerciseId) {
+    workoutExercises = workoutExercises.filter(ex => ex.id != exerciseId);
+    renderExercises();
+}
+
+function addSet(exerciseId) {
+    const exercise = workoutExercises.find(ex => ex.id == exerciseId);
+    if (exercise) {
+        exercise.sets.push({
+            set_number: exercise.sets.length + 1,
+            reps: '',
+            weight: ''
+        });
+        renderExercises();
+    }
+}
+
+function removeSet(exerciseId, setIndex) {
+    const exercise = workoutExercises.find(ex => ex.id == exerciseId);
+    if (exercise && exercise.sets.length > 1) {
+        exercise.sets.splice(setIndex, 1);
+        // Renumber sets
+        exercise.sets.forEach((set, index) => {
+            set.set_number = index + 1;
+        });
+        renderExercises();
+    }
+}
+
+function updateSet(exerciseId, setIndex, field, value) {
+    const exercise = workoutExercises.find(ex => ex.id == exerciseId);
+    if (exercise && exercise.sets[setIndex]) {
+        exercise.sets[setIndex][field] = value;
+        updateHiddenField();
+    }
+}
+
+function renderExercises() {
+    const container = document.getElementById('exercisesContainer');
+    container.innerHTML = '';
+    
+    workoutExercises.forEach(exercise => {
+        const exerciseDiv = document.createElement('div');
+        exerciseDiv.className = 'exercise-section';
+        exerciseDiv.innerHTML = `
+            <div class="exercise-header">
+                <div>
+                    <h4>${exercise.name}</h4>
+                    <small style="color: var(--text-muted);">${exercise.muscle_group}</small>
+                </div>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="addSet(${exercise.id})">Add Set</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="removeExercise(${exercise.id})">Remove</button>
+                </div>
+            </div>
+            <div class="sets-container">
+                <div class="set-row" style="grid-template-columns: 60px 1fr 1fr 60px; font-weight: bold; background-color: transparent;">
+                    <div>Set</div>
+                    <div>Reps</div>
+                    <div>Weight (lbs)</div>
+                    <div></div>
+                </div>
+                ${exercise.sets.map((set, index) => `
+                    <div class="set-row">
+                        <div style="display: flex; align-items: center; justify-content: center; font-weight: bold;">${set.set_number}</div>
+                        <input type="number" placeholder="Reps" value="${set.reps}" 
+                               onchange="updateSet(${exercise.id}, ${index}, 'reps', this.value)" min="1">
+                        <input type="number" placeholder="Weight" value="${set.weight}" step="0.25"
+                               onchange="updateSet(${exercise.id}, ${index}, 'weight', this.value)" min="0">
+                        <button type="button" class="btn btn-danger btn-sm" onclick="removeSet(${exercise.id}, ${index})"
+                                ${exercise.sets.length <= 1 ? 'disabled' : ''}>×</button>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+        container.appendChild(exerciseDiv);
+    });
+    
+    updateHiddenField();
+}
+
+function updateHiddenField() {
+    const data = workoutExercises.map(exercise => ({
+        exercise_id: exercise.id,
+        sets: exercise.sets.filter(set => set.reps && set.weight)
+    })).filter(exercise => exercise.sets.length > 0);
+    
+    document.getElementById('exercisesData').value = JSON.stringify(data);
+}
+
+document.getElementById('workoutForm').addEventListener('submit', function(e) {
+    const data = JSON.parse(document.getElementById('exercisesData').value);
+    if (data.length === 0) {
+        e.preventDefault();
+        alert('Please add at least one exercise with sets to your workout.');
+        return false;
+    }
+    
+    // Validate that all sets have reps and weight
+    for (let exercise of data) {
+        for (let set of exercise.sets) {
+            if (!set.reps || !set.weight) {
+                e.preventDefault();
+                alert('Please fill in all reps and weights for your exercises.');
+                return false;
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

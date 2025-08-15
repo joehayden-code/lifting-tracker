@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}{{ exercise.name }} Progress - Weight Lifting Tracker{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1 class="card-title">{{ exercise.name }} Progress</h1>
+        <div class="btn-group">
+            <a href="{{ url_for('exercises') }}" class="btn btn-outline">Back to Exercises</a>
+            {% if exercise.web_link %}
+                <a href="{{ exercise.web_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">🔗 Exercise Reference</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="exercise-info" style="margin-bottom: 2rem;">
+            <p><strong>Muscle Group:</strong> {{ exercise.muscle_group }}</p>
+            {% if exercise.description %}
+                <p><strong>Description:</strong> {{ exercise.description }}</p>
+            {% endif %}
+        </div>
+        
+        {% if chart_data != '[]' %}
+        <div class="chart-container">
+            <h3>Weight Progress Over Time</h3>
+            <canvas id="weightChart" width="400" height="200"></canvas>
+        </div>
+        
+        <div class="chart-container">
+            <h3>Volume Progress Over Time</h3>
+            <canvas id="volumeChart" width="400" height="200"></canvas>
+        </div>
+        
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h3 class="card-title">Recent Workouts</h3>
+            </div>
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Set</th>
+                            <th>Reps</th>
+                            <th>Weight (lbs)</th>
+                            <th>Volume (lbs)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="workoutData">
+                        <!-- Data will be populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="card">
+            <div class="card-body text-center">
+                <h3>No workout data available</h3>
+                <p>This exercise hasn't been used in any workouts yet.</p>
+                <a href="{{ url_for('add_workout') }}" class="btn btn-primary">Log a Workout</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+const chartData = {{ chart_data|safe }};
+
+if (chartData.length > 0) {
+    // Process data for charts
+    const dates = [...new Set(chartData.map(d => d.date))].sort();
+    
+    // Calculate max weight per date
+    const maxWeightData = dates.map(date => {
+        const dayData = chartData.filter(d => d.date === date);
+        return {
+            x: date,
+            y: Math.max(...dayData.map(d => d.weight))
+        };
+    });
+    
+    // Calculate total volume per date
+    const volumeData = dates.map(date => {
+        const dayData = chartData.filter(d => d.date === date);
+        const totalVolume = dayData.reduce((sum, d) => sum + (d.weight * d.reps), 0);
+        return {
+            x: date,
+            y: totalVolume
+        };
+    });
+    
+    // Chart configuration
+    const chartConfig = {
+        type: 'line',
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    labels: {
+                        color: '#e4e6ea'
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    type: 'time',
+                    time: {
+                        parser: 'YYYY-MM-DD',
+                        tooltipFormat: 'MMM DD, YYYY',
+                        displayFormats: {
+                            day: 'MMM DD',
+                            week: 'MMM DD',
+                            month: 'MMM YYYY'
+                        }
+                    },
+                    grid: {
+                        color: '#374151'
+                    },
+                    ticks: {
+                        color: '#b3b6c0'
+                    }
+                },
+                y: {
+                    grid: {
+                        color: '#374151'
+                    },
+                    ticks: {
+                        color: '#b3b6c0'
+                    }
+                }
+            }
+        }
+    };
+    
+    // Weight Chart
+    const weightCtx = document.getElementById('weightChart').getContext('2d');
+    new Chart(weightCtx, {
+        ...chartConfig,
+        data: {
+            datasets: [{
+                label: 'Max Weight (lbs)',
+                data: maxWeightData,
+                borderColor: '#4a9eff',
+                backgroundColor: 'rgba(74, 158, 255, 0.1)',
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            ...chartConfig.options,
+            scales: {
+                ...chartConfig.options.scales,
+                y: {
+                    ...chartConfig.options.scales.y,
+                    title: {
+                        display: true,
+                        text: 'Weight (lbs)',
+                        color: '#b3b6c0'
+                    }
+                }
+            }
+        }
+    });
+    
+    // Volume Chart
+    const volumeCtx = document.getElementById('volumeChart').getContext('2d');
+    new Chart(volumeCtx, {
+        ...chartConfig,
+        data: {
+            datasets: [{
+                label: 'Total Volume (lbs)',
+                data: volumeData,
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            ...chartConfig.options,
+            scales: {
+                ...chartConfig.options.scales,
+                y: {
+                    ...chartConfig.options.scales.y,
+                    title: {
+                        display: true,
+                        text: 'Volume (lbs)',
+                        color: '#b3b6c0'
+                    }
+                }
+            }
+        }
+    });
+    
+    // Populate workout data table
+    const tableBody = document.getElementById('workoutData');
+    chartData.sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(d => {
+        const row = tableBody.insertRow();
+        row.innerHTML = `
+            <td>${new Date(d.date).toLocaleDateString()}</td>
+            <td>${d.set_number}</td>
+            <td>${d.reps}</td>
+            <td>${d.weight}</td>
+            <td>${(d.reps * d.weight).toFixed(2)}</td>
+        `;
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Weight Lifting Tracker{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1 class="card-title">Dashboard</h1>
+    </div>
+    <div class="card-body">
+        <p>Welcome to your weight lifting tracker! Track your exercises, create routines, and monitor your progress over time.</p>
+        
+        <div class="btn-group">
+            <a href="{{ url_for('add_workout') }}" class="btn btn-primary">Start New Workout</a>
+            <a href="{{ url_for('add_exercise') }}" class="btn btn-secondary">Add Exercise</a>
+            <a href="{{ url_for('add_routine') }}" class="btn btn-outline">Create Routine</a>
+        </div>
+    </div>
+</div>
+
+{% if recent_workouts %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Recent Workouts</h2>
+        <a href="{{ url_for('workouts') }}" class="btn btn-outline btn-sm">View All</a>
+    </div>
+    <div class="card-body">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Exercises</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for workout in recent_workouts %}
+                <tr>
+                    <td>{{ workout.date.strftime('%Y-%m-%d') }}</td>
+                    <td>
+                        {% for exercise in workout.get_exercises() %}
+                            {{ exercise.name }}{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                    </td>
+                    <td>
+                        <a href="{{ url_for('view_workout', id=workout.id) }}" class="btn btn-outline btn-sm">View</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Get Started</h2>
+    </div>
+    <div class="card-body">
+        <p>You haven't logged any workouts yet. Start by adding some exercises, then create your first workout!</p>
+        <div class="btn-group">
+            <a href="{{ url_for('add_exercise') }}" class="btn btn-primary">Add Your First Exercise</a>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
