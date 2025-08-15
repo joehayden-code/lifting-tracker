@@ -6,10 +6,44 @@
 <div class="card">
     <div class="card-header">
         <h1 class="card-title">Exercises</h1>
-        <a href="{{ url_for('add_exercise') }}" class="btn btn-primary">Add Exercise</a>
+        <div class="btn-group">
+            <a href="{{ url_for('add_exercise') }}" class="btn btn-primary">Add Exercise</a>
+        </div>
     </div>
     <div class="card-body">
         {% if exercises %}
+        <div class="sorting-controls" style="margin-bottom: 1.5rem; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+            <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <span style="font-weight: 500;">Sort by:</span>
+                <div class="btn-group">
+                    <a href="{{ url_for('exercises', sort='name', order='asc') }}" 
+                       class="btn btn-outline btn-sm {{ 'btn-primary' if sort_by == 'name' and order == 'asc' else 'btn-outline' }}">
+                        Name ↑
+                    </a>
+                    <a href="{{ url_for('exercises', sort='name', order='desc') }}" 
+                       class="btn btn-outline btn-sm {{ 'btn-primary' if sort_by == 'name' and order == 'desc' else 'btn-outline' }}">
+                        Name ↓
+                    </a>
+                    <a href="{{ url_for('exercises', sort='muscle_group', order='asc') }}" 
+                       class="btn btn-outline btn-sm {{ 'btn-primary' if sort_by == 'muscle_group' and order == 'asc' else 'btn-outline' }}">
+                        Muscle Group ↑
+                    </a>
+                    <a href="{{ url_for('exercises', sort='muscle_group', order='desc') }}" 
+                       class="btn btn-outline btn-sm {{ 'btn-primary' if sort_by == 'muscle_group' and order == 'desc' else 'btn-outline' }}">
+                        Muscle Group ↓
+                    </a>
+                    <a href="{{ url_for('exercises', sort='created_at', order='desc') }}" 
+                       class="btn btn-outline btn-sm {{ 'btn-primary' if sort_by == 'created_at' and order == 'desc' else 'btn-outline' }}">
+                        Newest First
+                    </a>
+                    <a href="{{ url_for('exercises', sort='created_at', order='asc') }}" 
+                       class="btn btn-outline btn-sm {{ 'btn-primary' if sort_by == 'created_at' and order == 'asc' else 'btn-outline' }}">
+                        Oldest First
+                    </a>
+                </div>
+            </div>
+        </div>
+        
         <table class="table">
             <thead>
                 <tr>
@@ -76,4 +110,18 @@
         {% endif %}
     </div>
 </div>
+
+<style>
+@media (max-width: 768px) {
+    .sorting-controls .btn-group {
+        flex-direction: column;
+        width: 100%;
+    }
+    
+    .sorting-controls .btn-group .btn {
+        width: 100%;
+        margin-bottom: 0.25rem;
+    }
+}
+</style>
 {% endblock %}

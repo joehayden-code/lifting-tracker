@@ -8,12 +8,13 @@
         <h1 class="card-title">Dashboard</h1>
     </div>
     <div class="card-body">
-        <p>Welcome to your weight lifting tracker! Track your exercises, create routines, and monitor your progress over time.</p>
+        <p>Welcome to your weight lifting tracker! Track your exercises, create routines, monitor your progress, and record your body weight over time.</p>
         
         <div class="btn-group">
             <a href="{{ url_for('add_workout') }}" class="btn btn-primary">Start New Workout</a>
             <a href="{{ url_for('add_exercise') }}" class="btn btn-secondary">Add Exercise</a>
             <a href="{{ url_for('add_routine') }}" class="btn btn-outline">Create Routine</a>
+            <a href="{{ url_for('add_body_weight') }}" class="btn btn-outline">Record Weight</a>
         </div>
     </div>
 </div>

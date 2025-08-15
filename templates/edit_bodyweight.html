@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Body Weight - Weight Lifting Tracker{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1 class="card-title">Edit Body Weight Entry</h1>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            <div class="form-group">
+                <label for="date">Date *</label>
+                <input type="date" id="date" name="date" value="{{ body_weight.date }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="weight">Weight (lbs) *</label>
+                <input type="number" id="weight" name="weight" step="0.1" min="0" max="1000" value="{{ body_weight.weight }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="notes">Notes (optional)</label>
+                <textarea id="notes" name="notes" placeholder="Any notes about your weight, goals, or observations">{{ body_weight.notes or '' }}</textarea>
+            </div>
+            
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary">Update Weight</button>
+                <a href="{{ url_for('body_weight') }}" class="btn btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

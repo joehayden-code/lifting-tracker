@@ -24,7 +24,7 @@ app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:/
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Import models and db
-from models import db, User, Exercise, Routine, RoutineExercise, Workout, WorkoutSet, UserRoutine
+from models import db, User, Exercise, Routine, RoutineExercise, Workout, WorkoutSet, UserRoutine, BodyWeight
 
 # Initialize extensions with app
 db.init_app(app)
@@ -126,11 +126,34 @@ def dashboard():
 @app.route('/exercises')
 @login_required
 def exercises():
+    # Get sort parameter from URL
+    sort_by = request.args.get('sort', 'name')
+    order = request.args.get('order', 'asc')
+    
     # Show all public exercises and user's private exercises
-    exercises = Exercise.query.filter(
+    query = Exercise.query.filter(
         (Exercise.is_public == True) | (Exercise.created_by_id == current_user.id)
-    ).all()
-    return render_template('exercises.html', exercises=exercises)
+    )
+    
+    # Apply sorting
+    if sort_by == 'name':
+        if order == 'desc':
+            query = query.order_by(Exercise.name.desc())
+        else:
+            query = query.order_by(Exercise.name.asc())
+    elif sort_by == 'muscle_group':
+        if order == 'desc':
+            query = query.order_by(Exercise.muscle_group.desc(), Exercise.name.asc())
+        else:
+            query = query.order_by(Exercise.muscle_group.asc(), Exercise.name.asc())
+    elif sort_by == 'created_at':
+        if order == 'desc':
+            query = query.order_by(Exercise.created_at.desc())
+        else:
+            query = query.order_by(Exercise.created_at.asc())
+    
+    exercises = query.all()
+    return render_template('exercises.html', exercises=exercises, sort_by=sort_by, order=order)
 
 @app.route('/exercises/add', methods=['GET', 'POST'])
 @login_required
@@ -414,6 +437,119 @@ def exercise_progress(exercise_id):
         })
     
     return render_template('exercise_progress.html', exercise=exercise, chart_data=json.dumps(chart_data))
+
+# Body weight tracking routes
+@app.route('/body-weight')
+@login_required
+def body_weight():
+    body_weights = BodyWeight.query.filter_by(user_id=current_user.id).order_by(BodyWeight.date.desc()).all()
+    return render_template('body_weight.html', body_weights=body_weights)
+
+@app.route('/body-weight/add', methods=['GET', 'POST'])
+@login_required
+def add_body_weight():
+    if request.method == 'POST':
+        date = datetime.strptime(request.form['date'], '%Y-%m-%d').date()
+        weight = float(request.form['weight'])
+        notes = request.form.get('notes', '').strip() or None
+        
+        # Check if entry already exists for this date
+        existing_entry = BodyWeight.query.filter_by(user_id=current_user.id, date=date).first()
+        if existing_entry:
+            flash('Body weight entry already exists for this date. Please edit the existing entry.', 'error')
+            return render_template('add_body_weight.html', today=datetime.now().date())
+        
+        body_weight = BodyWeight(
+            user_id=current_user.id,
+            date=date,
+            weight=weight,
+            notes=notes
+        )
+        
+        db.session.add(body_weight)
+        db.session.commit()
+        flash('Body weight recorded successfully!')
+        return redirect(url_for('body_weight'))
+    
+    today = datetime.now().date()
+    return render_template('add_body_weight.html', today=today)
+
+@app.route('/body-weight/<int:id>/edit', methods=['GET', 'POST'])
+@login_required
+def edit_body_weight(id):
+    body_weight = BodyWeight.query.get_or_404(id)
+    
+    # Ensure user can only edit their own body weight entries
+    if body_weight.user_id != current_user.id:
+        flash('You can only edit your own body weight entries!', 'error')
+        return redirect(url_for('body_weight'))
+    
+    if request.method == 'POST':
+        date = datetime.strptime(request.form['date'], '%Y-%m-%d').date()
+        weight = float(request.form['weight'])
+        notes = request.form.get('notes', '').strip() or None
+        
+        # Check if another entry exists for this date (excluding current entry)
+        existing_entry = BodyWeight.query.filter_by(user_id=current_user.id, date=date).filter(BodyWeight.id != id).first()
+        if existing_entry:
+            flash('Body weight entry already exists for this date!', 'error')
+            return render_template('edit_body_weight.html', body_weight=body_weight)
+        
+        body_weight.date = date
+        body_weight.weight = weight
+        body_weight.notes = notes
+        
+        db.session.commit()
+        flash('Body weight updated successfully!')
+        return redirect(url_for('body_weight'))
+    
+    return render_template('edit_body_weight.html', body_weight=body_weight)
+
+@app.route('/body-weight/<int:id>/delete', methods=['POST'])
+@login_required
+def delete_body_weight(id):
+    body_weight = BodyWeight.query.get_or_404(id)
+    
+    # Ensure user can only delete their own body weight entries
+    if body_weight.user_id != current_user.id:
+        flash('You can only delete your own body weight entries!', 'error')
+        return redirect(url_for('body_weight'))
+    
+    db.session.delete(body_weight)
+    db.session.commit()
+    flash('Body weight entry deleted successfully!')
+    return redirect(url_for('body_weight'))
+
+@app.route('/body-weight/progress')
+@login_required
+def body_weight_progress():
+    # Get body weight data for the current user
+    body_weights = BodyWeight.query.filter_by(user_id=current_user.id).order_by(BodyWeight.date.asc()).all()
+    
+    # Prepare data for chart
+    chart_data = []
+    for bw in body_weights:
+        chart_data.append({
+            'date': bw.date.strftime('%Y-%m-%d'),
+            'weight': float(bw.weight),
+            'notes': bw.notes or ''
+        })
+    
+    # Calculate statistics
+    stats = {}
+    if body_weights:
+        weights = [float(bw.weight) for bw in body_weights]
+        stats = {
+            'current_weight': weights[-1],
+            'starting_weight': weights[0],
+            'min_weight': min(weights),
+            'max_weight': max(weights),
+            'total_change': weights[-1] - weights[0],
+            'avg_weight': sum(weights) / len(weights),
+            'entries_count': len(body_weights)
+        }
+    
+    return render_template('body_weight_progress.html', chart_data=json.dumps(chart_data), stats=stats)
 
 if __name__ == '__main__':
     with app.app_context():

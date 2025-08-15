@@ -154,3 +154,17 @@ class WorkoutSet(db.Model):
     
     def __repr__(self):
         return f'<WorkoutSet {self.workout_id}-{self.exercise_id}-{self.set_number}>'
+
+class BodyWeight(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    weight = db.Column(db.Numeric(10, 2), nullable=False)
+    notes = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    # Relationships
+    user = db.relationship('User', backref='body_weights')
+    
+    def __repr__(self):
+        return f'<BodyWeight {self.user.username}-{self.date}-{self.weight}>'

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Body Weight Tracker - Weight Lifting Tracker{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1 class="card-title">Body Weight Tracker</h1>
+        <div class="btn-group">
+            <a href="{{ url_for('add_body_weight') }}" class="btn btn-primary">Record Weight</a>
+            <a href="{{ url_for('body_weight_progress') }}" class="btn btn-secondary">📈 View Progress</a>
+        </div>
+    </div>
+    <div class="card-body">
+        {% if body_weights %}
+        <div class="quick-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+            {% set latest = body_weights[0] %}
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: var(--accent-primary);">{{ latest.weight }} lbs</div>
+                <div style="color: var(--text-muted);">Current Weight</div>
+                <small style="color: var(--text-muted);">{{ latest.date.strftime('%Y-%m-%d') }}</small>
+            </div>
+            
+            {% if body_weights|length > 1 %}
+            {% set first = body_weights[-1] %}
+            {% set change = latest.weight - first.weight %}
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: {{ 'var(--accent-success)' if change <= 0 else 'var(--accent-warning)' }};">
+                    {{ '{:+.1f}'.format(change) }} lbs
+                </div>
+                <div style="color: var(--text-muted);">Total Change</div>
+                <small style="color: var(--text-muted);">Since {{ first.date.strftime('%Y-%m-%d') }}</small>
+            </div>
+            {% endif %}
+            
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: var(--accent-secondary);">{{ body_weights|length }}</div>
+                <div style="color: var(--text-muted);">Total Entries</div>
+            </div>
+        </div>
+        
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Weight (lbs)</th>
+                    <th>Change</th>
+                    <th>Notes</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for weight in body_weights %}
+                <tr>
+                    <td>{{ weight.date.strftime('%Y-%m-%d') }}</td>
+                    <td><strong>{{ weight.weight }}</strong></td>
+                    <td>
+                        {% if not loop.last %}
+                            {% set prev_weight = body_weights[loop.index] %}
+                            {% set change = weight.weight - prev_weight.weight %}
+                            {% if change != 0 %}
+                                <span style="color: {{ 'var(--accent-success)' if change <= 0 else 'var(--accent-warning)' }};">
+                                    {{ '{:+.1f}'.format(change) }}
+                                </span>
+                            {% else %}
+                                <span style="color: var(--text-muted);">—</span>
+                            {% endif %}
+                        {% else %}
+                            <span style="color: var(--text-muted);">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if weight.notes %}
+                            {{ weight.notes[:50] }}{% if weight.notes|length > 50 %}...{% endif %}
+                        {% else %}
+                            <em>No notes</em>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="btn-group">
+                            <a href="{{ url_for('edit_body_weight', id=weight.id) }}" class="btn btn-outline btn-sm">Edit</a>
+                            <form method="POST" action="{{ url_for('delete_body_weight', id=weight.id) }}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this weight entry?')">
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="text-center">
+            <h3>No body weight data yet</h3>
+            <p>Start tracking your body weight to monitor your progress over time.</p>
+            <a href="{{ url_for('add_body_weight') }}" class="btn btn-primary">Record Your First Weight</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

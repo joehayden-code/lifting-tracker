@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+
+{% block title %}Body Weight Progress - Weight Lifting Tracker{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1 class="card-title">Body Weight Progress</h1>
+        <div class="btn-group">
+            <a href="{{ url_for('body_weight') }}" class="btn btn-outline">Back to Weight Tracker</a>
+            <a href="{{ url_for('add_body_weight') }}" class="btn btn-primary">Record Weight</a>
+        </div>
+    </div>
+    <div class="card-body">
+        {% if chart_data != '[]' %}
+        
+        {% if stats %}
+        <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: var(--accent-primary);">{{ '{:.1f}'.format(stats.current_weight) }}</div>
+                <div style="color: var(--text-muted); font-size: 0.9rem;">Current Weight</div>
+            </div>
+            
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: {{ 'var(--accent-success)' if stats.total_change <= 0 else 'var(--accent-warning)' }};">
+                    {{ '{:+.1f}'.format(stats.total_change) }}
+                </div>
+                <div style="color: var(--text-muted); font-size: 0.9rem;">Total Change</div>
+            </div>
+            
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: var(--accent-secondary);">{{ '{:.1f}'.format(stats.avg_weight) }}</div>
+                <div style="color: var(--text-muted); font-size: 0.9rem;">Average Weight</div>
+            </div>
+            
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: var(--accent-success);">{{ '{:.1f}'.format(stats.min_weight) }}</div>
+                <div style="color: var(--text-muted); font-size: 0.9rem;">Lowest Weight</div>
+            </div>
+            
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: var(--accent-warning);">{{ '{:.1f}'.format(stats.max_weight) }}</div>
+                <div style="color: var(--text-muted); font-size: 0.9rem;">Highest Weight</div>
+            </div>
+            
+            <div class="stat-card" style="text-align: center; padding: 1rem; background-color: var(--bg-tertiary); border-radius: 0.5rem;">
+                <div style="font-size: 1.5rem; font-weight: bold; color: var(--text-primary);">{{ stats.entries_count }}</div>
+                <div style="color: var(--text-muted); font-size: 0.9rem;">Total Entries</div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <div class="chart-container">
+            <h3>Weight Progress Over Time</h3>
+            <canvas id="weightChart" width="400" height="200"></canvas>
+        </div>
+        
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h3 class="card-title">Weight History</h3>
+            </div>
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Weight (lbs)</th>
+                            <th>Change</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody id="weightData">
+                        <!-- Data will be populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        {% else %}
+        <div class="card">
+            <div class="card-body text-center">
+                <h3>No weight data available</h3>
+                <p>Start tracking your body weight to see progress over time.</p>
+                <a href="{{ url_for('add_body_weight') }}" class="btn btn-primary">Record Your First Weight</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+const chartData = {{ chart_data|safe }};
+
+if (chartData.length > 0) {
+    // Prepare data for chart
+    const data = chartData.map(d => ({
+        x: d.date,
+        y: d.weight
+    }));
+    
+    // Create chart
+    const ctx = document.getElementById('weightChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            datasets: [{
+                label: 'Body Weight (lbs)',
+                data: data,
+                borderColor: '#4a9eff',
+                backgroundColor: 'rgba(74, 158, 255, 0.1)',
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#4a9eff',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                pointRadius: 5,
+                pointHoverRadius: 7
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    labels: {
+                        color: '#e4e6ea'
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        afterLabel: function(context) {
+                            const dataIndex = context.dataIndex;
+                            const notes = chartData[dataIndex].notes;
+                            return notes ? `Notes: ${notes}` : '';
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    type: 'time',
+                    time: {
+                        parser: 'YYYY-MM-DD',
+                        tooltipFormat: 'MMM DD, YYYY',
+                        displayFormats: {
+                            day: 'MMM DD',
+                            week: 'MMM DD',
+                            month: 'MMM YYYY'
+                        }
+                    },
+                    grid: {
+                        color: '#374151'
+                    },
+                    ticks: {
+                        color: '#b3b6c0'
+                    },
+                    title: {
+                        display: true,
+                        text: 'Date',
+                        color: '#b3b6c0'
+                    }
+                },
+                y: {
+                    grid: {
+                        color: '#374151'
+                    },
+                    ticks: {
+                        color: '#b3b6c0'
+                    },
+                    title: {
+                        display: true,
+                        text: 'Weight (lbs)',
+                        color: '#b3b6c0'
+                    }
+                }
+            }
+        }
+    });
+    
+    // Populate weight history table
+    const tableBody = document.getElementById('weightData');
+    chartData.slice().reverse().forEach((d, index) => {
+        const row = tableBody.insertRow();
+        const prevWeight = index < chartData.length - 1 ? chartData[chartData.length - 2 - index].weight : null;
+        const change = prevWeight ? d.weight - prevWeight : 0;
+        
+        row.innerHTML = `
+            <td>${new Date(d.date).toLocaleDateString()}</td>
+            <td><strong>${d.weight}</strong></td>
+            <td>
+                ${prevWeight ? 
+                    `<span style="color: ${change <= 0 ? 'var(--accent-success)' : 'var(--accent-warning)'};">
+                        ${change > 0 ? '+' : ''}${change.toFixed(1)}
+                    </span>` : 
+                    '<span style="color: var(--text-muted);">—</span>'
+                }
+            </td>
+            <td>${d.notes || '<em>No notes</em>'}</td>
+        `;
+    });
+}
+</script>
+{% endblock %}
